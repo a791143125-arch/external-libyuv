@@ -21,24 +21,33 @@ FILE ( GLOB_RECURSE	ly_unittest_sources ${ly_tst_dir}/*.cc )
 LIST ( SORT			ly_unittest_sources )
 
 INCLUDE_DIRECTORIES( BEFORE ${ly_inc_dir} )
+include(GNUInstallDirs)
 
 # this creates the static library (.a)
-ADD_LIBRARY				( ${ly_lib_static} STATIC ${ly_source_files} )
+if( ENABLE_STATIC)
+	ADD_LIBRARY				( ${ly_lib_static} STATIC ${ly_source_files} )
+endif()
 
 # this creates the shared library (.so)
-ADD_LIBRARY				( ${ly_lib_shared} SHARED ${ly_source_files} )
-SET_TARGET_PROPERTIES	( ${ly_lib_shared} PROPERTIES OUTPUT_NAME "${ly_lib_name}" )
-SET_TARGET_PROPERTIES	( ${ly_lib_shared} PROPERTIES PREFIX "lib" )
+if( ENABLE_SHARED)
+	ADD_LIBRARY				( ${ly_lib_shared} SHARED ${ly_source_files} )
+	SET_TARGET_PROPERTIES	( ${ly_lib_shared} PROPERTIES OUTPUT_NAME "${ly_lib_name}" )
+	SET_TARGET_PROPERTIES	( ${ly_lib_shared} PROPERTIES PREFIX "lib" )
+endif()
 
 # this creates the conversion tool
-ADD_EXECUTABLE			( yuvconvert ${ly_base_dir}/util/yuvconvert.cc )
-TARGET_LINK_LIBRARIES	( yuvconvert ${ly_lib_static} )
+if( ENABLE_STATIC)
+	ADD_EXECUTABLE			( yuvconvert ${ly_base_dir}/util/yuvconvert.cc )
+	TARGET_LINK_LIBRARIES	( yuvconvert ${ly_lib_static} )
+endif()
 
 
 INCLUDE ( FindJPEG )
 if (JPEG_FOUND)
   include_directories( ${JPEG_INCLUDE_DIR} )
-  target_link_libraries( yuvconvert ${JPEG_LIBRARY} )
+  if( ENABLE_STATIC)
+	target_link_libraries( yuvconvert ${JPEG_LIBRARY} )
+  endif()
   add_definitions( -DHAVE_JPEG )
 endif()
 
@@ -81,10 +90,15 @@ endif()
 
 
 # install the conversion tool, .so, .a, and all the header files
-INSTALL ( PROGRAMS ${CMAKE_BINARY_DIR}/yuvconvert			DESTINATION bin )
-INSTALL ( TARGETS ${ly_lib_static}						DESTINATION lib )
-INSTALL ( TARGETS ${ly_lib_shared} LIBRARY				DESTINATION lib RUNTIME DESTINATION bin )
-INSTALL ( DIRECTORY ${PROJECT_SOURCE_DIR}/include/		DESTINATION include )
+
+if( ENABLE_STATIC)
+	INSTALL ( PROGRAMS $<TARGET_FILE:yuvconvert>			DESTINATION ${CMAKE_INSTALL_BINDIR} )
+	INSTALL ( TARGETS ${ly_lib_static}				DESTINATION ${CMAKE_INSTALL_LIBDIR} )
+endif()
+if( ENABLE_SHARED)
+	INSTALL ( TARGETS ${ly_lib_shared} LIBRARY				DESTINATION lib RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} )
+endif()
+INSTALL ( DIRECTORY ${PROJECT_SOURCE_DIR}/include/		DESTINATION ${CMAKE_INSTALL_INCLUDEDIR} )
 
 # create the .deb and .rpm packages using cpack
 INCLUDE ( CM_linux_packages.cmake )
