@@ -1,11 +1,11 @@
 # CMakeLists for libyuv
 # Originally created for "roxlu build system" to compile libyuv on windows
-# Run with -DTEST=ON to build unit tests
+# Run with -DENABLE_TEST=ON to build unit tests
 
-CMAKE_MINIMUM_REQUIRED( VERSION 2.8 )
+CMAKE_MINIMUM_REQUIRED( VERSION 3.1 )
 
-PROJECT ( YUV C CXX )	# "C" is required even for C++ projects
-OPTION( TEST "Built unit tests" OFF )
+PROJECT ( YUV LANGUAGES C CXX )	# "C" is required even for C++ projects
+OPTION( ENABLE_TEST "Built unit tests" OFF )
 
 if(NOT WIN32)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC")
@@ -26,8 +26,6 @@ SET ( ly_src_dir	${ly_base_dir}/source )
 SET ( ly_inc_dir	${ly_base_dir}/include )
 SET ( ly_tst_dir	${ly_base_dir}/unit_test )
 SET ( ly_lib_name	yuv )
-SET ( ly_lib_static	${ly_lib_name} )
-SET ( ly_lib_shared	${ly_lib_name}_shared )
 
 FILE ( GLOB_RECURSE	ly_source_files ${ly_src_dir}/*.cc )
 LIST ( SORT			ly_source_files )
@@ -38,38 +36,33 @@ LIST ( SORT			ly_unittest_sources )
 INCLUDE_DIRECTORIES( BEFORE ${ly_inc_dir} )
 include(GNUInstallDirs)
 
-# this creates the static library (.a)
-if( ENABLE_STATIC)
-	ADD_LIBRARY				( ${ly_lib_static} STATIC ${ly_source_files} )
-endif()
-
-# this creates the shared library (.so)
-if( ENABLE_SHARED)
-	ADD_LIBRARY				( ${ly_lib_shared} SHARED ${ly_source_files} )
-	SET_TARGET_PROPERTIES	( ${ly_lib_shared} PROPERTIES OUTPUT_NAME "${ly_lib_name}" )
-	SET_TARGET_PROPERTIES	( ${ly_lib_shared} PROPERTIES PREFIX "lib" )
+ADD_LIBRARY				( ${ly_lib_name} ${ly_source_files} )
+target_include_directories(${ly_lib_name} INTERFACE
+  $<INSTALL_INTERFACE:include>
+  $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
+)
+if(WIN32)
+  target_compile_options(${ly_lib_name} PRIVATE "-DLIBYUV_BUILDING_SHARED_LIBRARY" INTERFACE "-DLIBYUV_USING_SHARED_LIBRARY")
 endif()
 
 # this creates the conversion tool
-if( ENABLE_STATIC)
+if(ENABLE_TOOL)
 	ADD_EXECUTABLE			( yuvconvert ${ly_base_dir}/util/yuvconvert.cc )
-	TARGET_LINK_LIBRARIES	( yuvconvert ${ly_lib_static} )
+	TARGET_LINK_LIBRARIES	( yuvconvert ${ly_lib_name} )
 endif()
 
 
 INCLUDE ( FindJPEG )
 if (JPEG_FOUND)
   include_directories( ${JPEG_INCLUDE_DIR} )
-  if( ENABLE_STATIC)
+  if(ENABLE_TOOL)
 	target_link_libraries( yuvconvert ${JPEG_LIBRARY} )
   endif()
-  if( ENABLE_SHARED)
-	  target_link_libraries( ${ly_lib_shared} ${JPEG_LIBRARY} )
-  endif()
+  target_link_libraries( ${ly_lib_name} ${JPEG_LIBRARY} )
   add_definitions( -DHAVE_JPEG )
 endif()
 
-if(TEST)
+if(ENABLE_TEST)
   find_library(GTEST_LIBRARY gtest)
   if(GTEST_LIBRARY STREQUAL "GTEST_LIBRARY-NOTFOUND")
     set(GTEST_SRC_DIR /usr/src/gtest CACHE STRING "Location of gtest sources")
@@ -109,15 +102,17 @@ endif()
 
 # install the conversion tool, .so, .a, and all the header files
 
-if( ENABLE_STATIC)
+if(ENABLE_TOOL)
 	INSTALL ( PROGRAMS $<TARGET_FILE:yuvconvert>			DESTINATION ${CMAKE_INSTALL_BINDIR} )
-	INSTALL ( TARGETS ${ly_lib_static}				DESTINATION ${CMAKE_INSTALL_LIBDIR} )
 endif()
-if( ENABLE_SHARED)
-	INSTALL ( TARGETS ${ly_lib_shared} LIBRARY				DESTINATION ${CMAKE_INSTALL_LIBDIR} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} )
-endif()
+INSTALL ( TARGETS ${ly_lib_name} EXPORT YUVTargets LIBRARY				DESTINATION ${CMAKE_INSTALL_LIBDIR} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} )
 INSTALL ( DIRECTORY ${PROJECT_SOURCE_DIR}/include/		DESTINATION ${CMAKE_INSTALL_INCLUDEDIR} )
 
 # create the .deb and .rpm packages using cpack
 INCLUDE ( CM_linux_packages.cmake )
 
+
+install(EXPORT YUVTargets
+	FILE "YUVTargets.cmake"
+	DESTINATION "${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/cmake"
+)
