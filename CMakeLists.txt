@@ -43,7 +43,7 @@ target_include_directories(${ly_lib_name} INTERFACE
   $<INSTALL_INTERFACE:include>
   $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
 )
-if(WIN32)
+if(WIN32 AND BUILD_SHARED_LIBS)
   target_compile_options(${ly_lib_name} PRIVATE "-DLIBYUV_BUILDING_SHARED_LIBRARY" INTERFACE "-DLIBYUV_USING_SHARED_LIBRARY")
 endif()
 
