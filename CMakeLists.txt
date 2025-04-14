@@ -2,7 +2,7 @@
 # Originally created for "roxlu build system" to compile libyuv on windows
 # Run with -DENABLE_TEST=ON to build unit tests
 
-CMAKE_MINIMUM_REQUIRED( VERSION 3.1 )
+CMAKE_MINIMUM_REQUIRED(VERSION 3.22)
 
 PROJECT ( YUV LANGUAGES C CXX )	# "C" is required even for C++ projects
 OPTION( ENABLE_TEST "Built unit tests" OFF )
